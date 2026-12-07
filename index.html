@@ -238,7 +238,7 @@ function render() {
 }
 function bodyClass(screen) {
   if (screen === "secret" || screen === "write" || screen === "facts" || screen === "names") return "paper"
-  if (screen === "timer" || screen === "public") return "felt"
+  if (screen === "timer" || screen === "public" || screen === "rules") return "felt"
   return "table"
 }
 function fitViewport() {
@@ -251,6 +251,36 @@ function bar(label, act, extra) {
 }
 function ghost(label, act) {
   return `<button class="ghost" data-act="${act}">${esc(label)}</button>`
+}
+
+const RULES = {
+  spy: {
+    title: "Шпион этого вечера",
+    lines: [
+      "Один вбивает четыре факта про этот стол. Остальные отворачиваются.",
+      "Телефон идёт по кругу. Бумажный экран видит только тот, чьё имя на обложке.",
+      "Пять минут вопросов вслух. Список не зачитывают. Потом называют шпиона."
+    ],
+    next: "Поняли. К фактам"
+  },
+  director: {
+    title: "Режиссёр",
+    lines: [
+      "Сценку читают все. Ограничение видит только свой телефон.",
+      "Девяносто секунд играете вслух. Ограничение не называете.",
+      "Потом телефон покажет, кому что досталось."
+    ],
+    next: "Поняли. К сценке"
+  },
+  said: {
+    title: "Кто это сказал",
+    lines: [
+      "Вопрос один на всех.",
+      "Ответ пишете по очереди и сразу закрываете экран.",
+      "Телефон покажет ответы без имён. Угадываете вслух, потом вскрытие."
+    ],
+    next: "Поняли. К вопросу"
+  }
 }
 
 const views = {
@@ -281,6 +311,17 @@ const views = {
       <p class="warn">${esc(state.error)}</p>
     </div>
     ${bar("Дальше", "names-done")}`
+  },
+  rules() {
+    const card = RULES[game()]
+    const lines = card.lines.map((line, i) => `<p class="fact">${i + 1}. ${esc(line)}</p>`).join("")
+    return `<div class="grow">
+      <p class="quiet">Правила. Этот экран смотрят все.</p>
+      <h2>${esc(card.title)}</h2>
+      ${lines}
+      <p>Зелёный экран — для всех. Бумажный — только свои.</p>
+    </div>
+    ${bar(card.next, "rules-next")}`
   },
   facts() {
     const fields = FACT_HINTS.map((hint, i) => `
@@ -434,17 +475,17 @@ function startCurrent() {
     crypto.getRandomValues(buf)
     const others = state.names.map((_, i) => i).filter((i) => i !== 0)
     state.spyAt = others[buf[0] % others.length]
-    setScreen("facts")
+    setScreen("rules")
     return
   }
   if (g === "director") {
     state.scene = pick(SCENES)
     state.limits = shuffle(LIMITS).slice(0, state.names.length)
-    setScreen("public")
+    setScreen("rules")
     return
   }
   state.question = pick(QUESTIONS)
-  setScreen("public")
+  setScreen("rules")
 }
 function afterNames() {
   prepareNames()
@@ -526,6 +567,7 @@ const acts = {
     render()
   },
   "names-done": afterNames,
+  "rules-next"() { setScreen(game() === "spy" ? "facts" : "public") },
   "facts-done": afterFacts,
   reveal() { setScreen(game() === "said" ? "write" : "secret") },
   "next-deal": nextDeal,
