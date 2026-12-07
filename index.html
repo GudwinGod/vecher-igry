@@ -517,8 +517,9 @@ const acts = {
   "one-spy": () => beginEvening(["spy"]),
   "one-director": () => beginEvening(["director"]),
   "one-said": () => beginEvening(["said"]),
-  count(event) {
-    const n = Number(event.currentTarget.dataset.n)
+  count(event, button) {
+    const n = Number(button.dataset.n)
+    if (n < 3 || n > 8) return
     const typed = [...app.querySelectorAll("[data-name]")].map((el) => el.value)
     state.names = Array.from({ length: n }, (_, i) => typed[i] || state.names[i] || "")
     state.count = n
@@ -536,8 +537,8 @@ const acts = {
     if (game() === "spy") setScreen("vote")
     else setScreen("reveal")
   },
-  accuse(event) {
-    state.accused = Number(event.currentTarget.dataset.i)
+  accuse(event, button) {
+    state.accused = Number(button.dataset.i)
     setScreen("reveal")
   },
   "open-said": () => setScreen("reveal"),
@@ -559,7 +560,7 @@ app.addEventListener("click", (event) => {
   const button = event.target.closest("[data-act]")
   if (!button || !app.contains(button)) return
   const fn = acts[button.dataset.act]
-  if (fn) fn(event)
+  if (fn) fn(event, button)
 })
 app.addEventListener("input", (event) => {
   const el = event.target
