@@ -16,9 +16,15 @@
       </div>
       <div class="room-chip" id="roomChip" hidden>
         <span id="roomCode"></span>
-        <button type="button" id="copyCode" title="Копировать">⧉</button>
+        <button type="button" id="copyCode" title="Копировать код комнаты">⧉</button>
       </div>
     </header>
+
+    <!-- Situational coach -->
+    <aside id="coach" class="coach" hidden>
+      <div class="coach-title" id="coachTitle">Подсказка</div>
+      <p class="coach-body" id="coachBody"></p>
+    </aside>
 
     <!-- Auth / home -->
     <section id="screenHome" class="screen">
@@ -38,6 +44,10 @@
           <button type="button" class="btn" id="btnJoin">Войти</button>
         </div>
       </div>
+      <details class="rules-fold">
+        <summary>Кратко про роли и действия</summary>
+        <ul class="rules-list" id="homeRules"></ul>
+      </details>
       <p class="hint" id="homeError"></p>
     </section>
 
@@ -49,7 +59,7 @@
         <button type="button" class="btn" id="btnReady">Готов</button>
         <button type="button" class="btn primary" id="btnStart" hidden>Начать игру</button>
       </div>
-      <p class="hint">2–6 игроков. Хост жмёт «Начать».</p>
+      <p class="hint">2–6 игроков. Хост жмёт «Начать». Карты раздадутся в личную руку.</p>
     </section>
 
     <!-- Game -->
@@ -57,26 +67,36 @@
       <div class="table" id="tablePlayers"></div>
 
       <div class="hand" id="hand">
-        <div class="hand-label">Твои влияния</div>
+        <div class="hand-label">Твои влияния <span class="hand-tip" title="Другие игроки не видят эти карты">только ты</span></div>
         <div class="cards" id="yourCards"></div>
-        <div class="coins" id="yourCoins"></div>
+        <div class="coins" id="yourCoins"><span class="coins-label">Монеты:</span> <span id="coinsValue">0</span><span id="coinsDelta" class="coins-delta" hidden></span></div>
       </div>
 
       <div class="panel" id="actionPanel"></div>
+      <details class="rules-fold compact" id="gameHelp">
+        <summary>Справка по действиям</summary>
+        <ul class="rules-list" id="gameRules"></ul>
+      </details>
       <div class="log" id="gameLog"></div>
     </section>
 
     <!-- Game over -->
-    <section id="screenOver" class="screen" hidden>
-      <h2 class="section-title" id="winnerTitle">Победа</h2>
+    <section id="screenOver" class="screen victory" hidden>
+      <div class="victory-burst" aria-hidden="true"></div>
+      <h2 class="section-title victory-title" id="winnerTitle">Победа</h2>
+      <p class="hint" id="victoryHint">Партия окончена.</p>
       <button type="button" class="btn primary" id="btnHome">В меню</button>
     </section>
   </div>
+
+  <!-- Motion toast -->
+  <div id="fxToast" class="fx-toast" hidden role="status"></div>
 
   <!-- Target modal -->
   <dialog id="targetDialog">
     <form method="dialog" id="targetForm">
       <h3>Выбери цель</h3>
+      <p class="hint">Действие сработает против выбранного игрока.</p>
       <div id="targetList" class="stack"></div>
       <button type="button" class="btn ghost" id="targetCancel">Отмена</button>
     </form>
