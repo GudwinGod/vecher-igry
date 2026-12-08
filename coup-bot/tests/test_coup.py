@@ -144,3 +144,46 @@ def test_winner_announced_in_log():
     room.players[other].influences = [Role.ASSASSIN]
     g.declare_action(code, actor, ActionType.COUP, target_id=other)
     assert any("Победитель" in line for line in room.log)
+
+
+def test_assassinate_pays_on_declare():
+    g, code = _room_two()
+    room = g.rooms[code]
+    actor = g._current_player_id(room)
+    other = next(pid for pid in room.players if pid != actor)
+    room.players[actor].coins = 5
+    room.players[actor].influences = [Role.ASSASSIN, Role.DUKE]
+    g.declare_action(code, actor, ActionType.ASSASSINATE, target_id=other)
+    assert room.players[actor].coins == 2
+    assert room.phase == GamePhase.CHALLENGE_WINDOW
+
+
+def test_assassinate_bluff_no_refund():
+    g, code = _room_two()
+    room = g.rooms[code]
+    actor = g._current_player_id(room)
+    other = next(pid for pid in room.players if pid != actor)
+    room.players[actor].coins = 4
+    room.players[actor].influences = [Role.DUKE, Role.CAPTAIN]  # no assassin
+    g.declare_action(code, actor, ActionType.ASSASSINATE, target_id=other)
+    assert room.players[actor].coins == 1
+    g.challenge(code, other)
+    # Action cancelled, influence loss pending or resolved — coins stay spent
+    assert room.players[actor].coins == 1
+    assert room.pending is None
+
+
+def test_assassinate_success_no_double_charge():
+    g, code = _room_two()
+    room = g.rooms[code]
+    actor = g._current_player_id(room)
+    other = next(pid for pid in room.players if pid != actor)
+    room.players[actor].coins = 3
+    room.players[actor].influences = [Role.ASSASSIN, Role.DUKE]
+    room.players[other].influences = [Role.CAPTAIN]  # one card → auto-out
+    g.declare_action(code, actor, ActionType.ASSASSINATE, target_id=other)
+    assert room.players[actor].coins == 0
+    g.pass_challenge(code, other)
+    g.pass_block(code, other)
+    assert room.players[actor].coins == 0
+    assert not room.players[other].alive

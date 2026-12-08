@@ -283,6 +283,13 @@ class CoupGame:
             player.coins -= 7
             return self._force_lose(room, target_id, reason="переворот")
 
+        # Assassinate: pay 3 on declare (classic). No refund if bluff is challenged
+        # or Contessa block stands.
+        if action == ActionType.ASSASSINATE:
+            player.coins -= 3
+            setattr(room.pending, "_paid", True)
+            room.log.append(f"{player.name} платит 3 за убийство")
+
         # Character actions → challenge window first
         if claimed is not None:
             room.phase = GamePhase.CHALLENGE_WINDOW
@@ -613,16 +620,7 @@ class CoupGame:
         pend = room.pending
         assert pend is not None
         if pend.action in BLOCKERS:
-            # Assassination cost paid when resolving if not blocked; pay now before block?
-            # Standard: pay when declaring. Pay here before block window.
-            if pend.action == ActionType.ASSASSINATE:
-                actor = room.players[pend.actor_id]
-                if actor.coins < 3:
-                    raise ValueError("Недостаточно монет")
-                # Pay only once
-                if not getattr(pend, "_paid", False):
-                    actor.coins -= 3
-                    setattr(pend, "_paid", True)
+            # Assassinate cost already taken at declare; never refund.
             room.phase = GamePhase.BLOCK_WINDOW
             pend.passed_block = {pend.actor_id}
             # Auto-pass if no eligible blockers alive
@@ -653,8 +651,7 @@ class CoupGame:
             actor.coins += stolen
             room.log.append(f"{actor.name} крадёт {stolen} у {target.name}")
         elif action == ActionType.ASSASSINATE:
-            if not getattr(pend, "_paid", False):
-                actor.coins -= 3
+            # Cost already paid at declare
             room.pending = None
             return self._force_lose(room, pend.target_id, reason="убийство", after="next")
         elif action == ActionType.EXCHANGE:
