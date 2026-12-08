@@ -21,7 +21,8 @@ const RULES_HTML = [
   ["Ряд", "Карта идёт в ряд с ближайшим меньшим концом."],
   ["6-я карта", "Забираешь весь ряд (быки в штраф), твоя карта начинает новый."],
   ["Ниже всех", "Сам выбираешь, какой ряд забрать."],
-  ["Быки", "×5→2, ×10→3, ×11→5, 55→7, иначе 1. Меньше — победа."],
+  ["Быки", "×5→2, ×10→3, ×11→5, 55→7, иначе 1."],
+  ["Финал", "Раздачи копятся, пока у кого-то не станет 66+ быков. Меньше — победа; равный минимум — ничья."],
 ];
 
 const state = {
@@ -173,12 +174,20 @@ function coachFromState(s) {
   }
 
   if (s.phase === "game_over") {
+    if (s.is_tie) {
+      setCoach(
+        "Ничья",
+        `Одинаковый минимум быков. Порог ${s.score_limit || 66} достигнут — победителя нет.`,
+        "info"
+      );
+      return;
+    }
     const winner = s.players.find((p) => p.user_id === s.winner_id);
     const youWin = winner && winner.user_id === s.you?.user_id;
     setCoach(
       "Финал",
       youWin
-        ? "Ты набрал меньше всех быков. Можно вернуться в меню."
+        ? `Ты набрал меньше всех быков (порог ${s.score_limit || 66}). Можно в меню.`
         : `Победитель — ${winner?.name || "игрок"}. Можно начать новую комнату.`,
       "info"
     );
@@ -254,9 +263,14 @@ function runMotions(prev, next) {
       showToast("Нужно выбрать ряд", "danger");
       $("actionPanel")?.classList.add("alert-pulse");
       setTimeout(() => $("actionPanel")?.classList.remove("alert-pulse"), 900);
+    } else if (ev.type === "deal" && ev.deal > 1) {
+      showToast(`Новая раздача ${ev.deal}`);
     } else if (ev.type === "game_over") {
-      const w = next.players.find((p) => p.user_id === ev.winner_id);
-      showToast(w ? `Победа: ${w.name}` : "Финал");
+      if (ev.is_tie) showToast("Ничья");
+      else {
+        const w = next.players.find((p) => p.user_id === ev.winner_id);
+        showToast(w ? `Победа: ${w.name}` : "Финал");
+      }
     }
   }
 
@@ -298,19 +312,29 @@ function applyState(s) {
     showScreen("over");
     const winner = s.players.find((p) => p.user_id === s.winner_id);
     const youWin = winner && winner.user_id === s.you?.user_id;
-    $("winnerTitle").textContent = winner
-      ? `🏆 Победитель: ${winner.name}`
-      : "Игра окончена";
-    $("victoryHint").textContent = youWin
-      ? "Меньше всех быков — стол твой."
-      : "Можно начать новую комнату из меню.";
+    const tied = new Set(s.tied_ids || []);
+    if (s.is_tie) {
+      $("winnerTitle").textContent = "🤝 Ничья";
+      $("victoryHint").textContent = `Одинаковый минимум при пороге ${
+        s.score_limit || 66
+      }. Можно начать новую комнату из меню.`;
+    } else {
+      $("winnerTitle").textContent = winner
+        ? `🏆 Победитель: ${winner.name}`
+        : "Игра окончена";
+      $("victoryHint").textContent = youWin
+        ? `Меньше всех быков при пороге ${s.score_limit || 66} — стол твой.`
+        : "Можно начать новую комнату из меню.";
+    }
     const ul = $("finalScores");
     ul.innerHTML = "";
     [...s.players]
       .sort((a, b) => a.score - b.score)
       .forEach((p) => {
         const li = document.createElement("li");
-        if (p.user_id === s.winner_id) li.className = "winner";
+        if ((!s.is_tie && p.user_id === s.winner_id) || (s.is_tie && tied.has(p.user_id))) {
+          li.className = "winner";
+        }
         li.innerHTML = `<span>${escapeHtml(p.name)}</span><span>${p.score} бык.</span>`;
         ul.appendChild(li);
       });
@@ -386,7 +410,11 @@ function renderGame(s) {
     board.appendChild(seat);
   });
 
-  $("roundLabel").textContent = `Раунд ${s.round || 1}/${s.rounds_total || 10}`;
+  const deal = s.deal || 1;
+  const limit = s.score_limit || 66;
+  $("roundLabel").textContent = `Раздача ${deal} · раунд ${s.round || 1}/${
+    s.rounds_total || 10
+  } · до ${limit}`;
   $("chosenLabel").textContent = `${s.chosen_count}/${s.player_count} выбрали`;
 
   const rowsEl = $("rowsBoard");

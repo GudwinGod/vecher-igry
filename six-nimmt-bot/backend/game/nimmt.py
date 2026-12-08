@@ -24,6 +24,7 @@ MAX_PLAYERS = 10
 HAND_SIZE = 10
 ROW_COUNT = 4
 ROW_LIMIT = 5  # 6th card takes the row
+SCORE_LIMIT = 66  # classic: play deals until someone reaches this
 
 
 def bull_heads(n: int) -> int:
@@ -52,13 +53,10 @@ class Player:
     user_id: int
     name: str
     hand: list[int] = field(default_factory=list)
-    penalty: list[int] = field(default_factory=list)
+    penalty: list[int] = field(default_factory=list)  # cards taken this deal
+    score: int = 0  # accumulated bulls across deals
     ready: bool = False
     chosen: Optional[int] = None  # card selected this round (hidden until reveal)
-
-    @property
-    def score(self) -> int:
-        return row_bulls(self.penalty)
 
 
 @dataclass
@@ -68,17 +66,21 @@ class Room:
     players: dict[int, Player] = field(default_factory=dict)
     phase: GamePhase = GamePhase.LOBBY
     rows: list[list[int]] = field(default_factory=list)
-    round_index: int = 0  # 0..9 during play
+    round_index: int = 0  # 0..9 during a deal
+    deal_index: int = 0  # 1-based deal number while playing
     # During resolve: ascending list of (card, user_id) still to place
     resolve_queue: list[tuple[int, int]] = field(default_factory=list)
     # Player who must pick a row (card lower than all ends)
     picker_id: Optional[int] = None
     picker_card: Optional[int] = None
     last_event: Optional[dict[str, Any]] = None  # for UI animations
-    winner_id: Optional[int] = None
+    winner_id: Optional[int] = None  # None on tie or before game over
+    is_tie: bool = False
+    tied_ids: list[int] = field(default_factory=list)
     log: list[str] = field(default_factory=list)
     min_players: int = MIN_PLAYERS
     max_players: int = MAX_PLAYERS
+    score_limit: int = SCORE_LIMIT
 
 
 class NimmtGame:
@@ -130,25 +132,19 @@ class NimmtGame:
         if len(room.players) < room.min_players:
             raise ValueError(f"Нужно минимум {room.min_players} игрока")
 
-        deck = list(range(1, 105))
-        random.shuffle(deck)
-
         for p in room.players.values():
-            p.hand = sorted(deck.pop() for _ in range(HAND_SIZE))
-            p.penalty = []
+            p.score = 0
             p.ready = False
-            p.chosen = None
 
-        room.rows = [[deck.pop()] for _ in range(ROW_COUNT)]
-        room.round_index = 0
-        room.resolve_queue = []
-        room.picker_id = None
-        room.picker_card = None
-        room.last_event = {"type": "deal", "rows": [list(r) for r in room.rows]}
         room.winner_id = None
-        room.phase = GamePhase.CHOOSING
-        room.log.append("Раздача: по 10 карт, 4 ряда на столе. Выберите карту одновременно.")
-        return room
+        room.is_tie = False
+        room.tied_ids = []
+        room.deal_index = 0
+        room.log.append(
+            f"Игра началась! Играем до {room.score_limit}+ быков у кого-то; "
+            "меньше быков — победа. Ничья, если минимум общий."
+        )
+        return self._deal_hands(room, reset_scores=False)
 
     # --- play ---
 
@@ -177,8 +173,7 @@ class NimmtGame:
         assert card is not None
         player = room.players[user_id]
         taken = list(room.rows[row_index])
-        bulls = row_bulls(taken)
-        player.penalty.extend(taken)
+        bulls = self._take_penalty(player, taken)
         room.rows[row_index] = [card]
         room.last_event = {
             "type": "take_row",
@@ -218,8 +213,10 @@ class NimmtGame:
             "code": room.code,
             "phase": room.phase.value,
             "host_id": room.host_id,
-            "round": room.round_index + 1 if room.phase != GamePhase.LOBBY else 0,
+            "round": room.round_index + 1 if room.phase not in (GamePhase.LOBBY, GamePhase.GAME_OVER) else 0,
             "rounds_total": HAND_SIZE,
+            "deal": room.deal_index,
+            "score_limit": room.score_limit,
             "rows": [
                 {"cards": list(r), "bulls": row_bulls(r), "ends_with": r[-1] if r else None}
                 for r in room.rows
@@ -232,6 +229,8 @@ class NimmtGame:
             "revealed_plays": revealed,
             "last_event": room.last_event,
             "winner_id": room.winner_id,
+            "is_tie": room.is_tie,
+            "tied_ids": list(room.tied_ids),
             "log": room.log[-40:],
             "players": [
                 {
@@ -269,7 +268,8 @@ class NimmtGame:
         base["actions"] = self._available_actions(room, user_id)
         base["bull_table_hint"] = (
             "Быки: обычная 1 · ×5 → 2 · ×10 → 3 · ×11 → 5 · 55 → 7. "
-            "Меньше быков — победа."
+            f"Раздачи копятся до {room.score_limit}+ у кого-то; меньше быков — победа. "
+            "Ничья — без единого победителя."
         )
         return base
 
@@ -355,8 +355,7 @@ class NimmtGame:
             if len(row) >= ROW_LIMIT:
                 # 6th card → take the row
                 taken = list(row)
-                bulls = row_bulls(taken)
-                room.players[uid].penalty.extend(taken)
+                bulls = self._take_penalty(room.players[uid], taken)
                 room.rows[best_i] = [card]
                 room.last_event = {
                     "type": "take_row",
@@ -391,12 +390,59 @@ class NimmtGame:
             p.chosen = None
 
         if all(len(p.hand) == 0 for p in room.players.values()):
-            return self._finish_game(room)
+            return self._end_deal(room)
 
         room.round_index += 1
         room.phase = GamePhase.CHOOSING
-        room.log.append(f"Раунд {room.round_index + 1}/{HAND_SIZE}: выберите карту")
+        room.log.append(
+            f"Раздача {room.deal_index}, раунд {room.round_index + 1}/{HAND_SIZE}: выберите карту"
+        )
         return room
+
+    def _take_penalty(self, player: Player, cards: list[int]) -> int:
+        bulls = row_bulls(cards)
+        player.penalty.extend(cards)
+        player.score += bulls
+        return bulls
+
+    def _deal_hands(self, room: Room, *, reset_scores: bool) -> Room:
+        deck = list(range(1, 105))
+        random.shuffle(deck)
+        for p in room.players.values():
+            p.hand = sorted(deck.pop() for _ in range(HAND_SIZE))
+            p.penalty = []
+            p.chosen = None
+            if reset_scores:
+                p.score = 0
+        room.rows = [[deck.pop()] for _ in range(ROW_COUNT)]
+        room.round_index = 0
+        room.deal_index += 1
+        room.resolve_queue = []
+        room.picker_id = None
+        room.picker_card = None
+        room.phase = GamePhase.CHOOSING
+        room.last_event = {
+            "type": "deal",
+            "deal": room.deal_index,
+            "rows": [list(r) for r in room.rows],
+            "scores": {str(p.user_id): p.score for p in room.players.values()},
+        }
+        scores = ", ".join(f"{p.name}:{p.score}" for p in room.players.values())
+        room.log.append(
+            f"Раздача {room.deal_index}: по 10 карт, 4 ряда. Счёт: {scores}. "
+            f"Порог конца — {room.score_limit} бык."
+        )
+        return room
+
+    def _end_deal(self, room: Room) -> Room:
+        scores = ", ".join(f"{p.name}:{p.score}" for p in room.players.values())
+        room.log.append(f"Конец раздачи {room.deal_index}. Счёт: {scores}")
+        if any(p.score >= room.score_limit for p in room.players.values()):
+            return self._finish_game(room)
+        room.log.append(
+            f"Порог {room.score_limit} ещё не достигнут — новая раздача, быки копятся."
+        )
+        return self._deal_hands(room, reset_scores=False)
 
     def _finish_game(self, room: Room) -> Room:
         room.phase = GamePhase.GAME_OVER
@@ -405,18 +451,25 @@ class NimmtGame:
         winners = [p for p in ranked if p.score == best]
         if len(winners) == 1:
             room.winner_id = winners[0].user_id
+            room.is_tie = False
+            room.tied_ids = []
             room.log.append(
-                f"🏆 Победитель: {winners[0].name} ({winners[0].score} бык.)"
+                f"🏆 Победитель: {winners[0].name} ({winners[0].score} бык., "
+                f"порог {room.score_limit})"
             )
         else:
-            # Tie: first by stable sort still named; keep lowest user_id as winner_id
-            # but log all
-            room.winner_id = winners[0].user_id
+            # Honest tie: no single winner_id
+            room.winner_id = None
+            room.is_tie = True
+            room.tied_ids = [p.user_id for p in winners]
             names = ", ".join(f"{p.name} ({p.score})" for p in winners)
-            room.log.append(f"🏆 Ничья по минимуму быков: {names}")
+            room.log.append(f"🤝 Ничья по минимуму быков: {names}")
         room.last_event = {
             "type": "game_over",
             "winner_id": room.winner_id,
+            "is_tie": room.is_tie,
+            "tied_ids": list(room.tied_ids),
             "scores": {str(p.user_id): p.score for p in room.players.values()},
+            "score_limit": room.score_limit,
         }
         return room
