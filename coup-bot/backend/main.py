@@ -167,6 +167,13 @@ def health() -> dict[str, Any]:
     return {"ok": True, "dev_mode": DEV_MODE, "rooms": len(game.rooms)}
 
 
+@app.get("/favicon.ico")
+def favicon():
+    from fastapi.responses import Response
+
+    return Response(status_code=204)
+
+
 @app.post("/api/room/create")
 async def create_room(body: CreateBody) -> dict[str, Any]:
     uid, name = resolve_user(body.init_data, body.user_id, body.name)
