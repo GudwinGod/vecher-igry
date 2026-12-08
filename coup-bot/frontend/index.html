@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Coup</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">
+        <span class="brand-mark">Coup</span>
+        <span class="brand-sub" id="phaseLabel">лобби</span>
+      </div>
+      <div class="room-chip" id="roomChip" hidden>
+        <span id="roomCode"></span>
+        <button type="button" id="copyCode" title="Копировать">⧉</button>
+      </div>
+    </header>
+
+    <!-- Auth / home -->
+    <section id="screenHome" class="screen">
+      <p class="lead">Блефуй влияниями. Монеты на виду — карты только у тебя.</p>
+      <div class="dev-box" id="devBox" hidden>
+        <label>Имя (dev)
+          <input id="devName" type="text" maxlength="24" placeholder="Игрок" />
+        </label>
+        <label>User ID (dev)
+          <input id="devUserId" type="number" placeholder="авто" />
+        </label>
+      </div>
+      <div class="stack">
+        <button type="button" class="btn primary" id="btnCreate">Создать комнату</button>
+        <div class="join-row">
+          <input id="joinCode" type="text" maxlength="8" placeholder="Код комнаты" autocomplete="off" />
+          <button type="button" class="btn" id="btnJoin">Войти</button>
+        </div>
+      </div>
+      <p class="hint" id="homeError"></p>
+    </section>
+
+    <!-- Lobby -->
+    <section id="screenLobby" class="screen" hidden>
+      <h2 class="section-title">Комната</h2>
+      <ul class="player-list" id="lobbyPlayers"></ul>
+      <div class="stack">
+        <button type="button" class="btn" id="btnReady">Готов</button>
+        <button type="button" class="btn primary" id="btnStart" hidden>Начать игру</button>
+      </div>
+      <p class="hint">2–6 игроков. Хост жмёт «Начать».</p>
+    </section>
+
+    <!-- Game -->
+    <section id="screenGame" class="screen" hidden>
+      <div class="table" id="tablePlayers"></div>
+
+      <div class="hand" id="hand">
+        <div class="hand-label">Твои влияния</div>
+        <div class="cards" id="yourCards"></div>
+        <div class="coins" id="yourCoins"></div>
+      </div>
+
+      <div class="panel" id="actionPanel"></div>
+      <div class="log" id="gameLog"></div>
+    </section>
+
+    <!-- Game over -->
+    <section id="screenOver" class="screen" hidden>
+      <h2 class="section-title" id="winnerTitle">Победа</h2>
+      <button type="button" class="btn primary" id="btnHome">В меню</button>
+    </section>
+  </div>
+
+  <!-- Target modal -->
+  <dialog id="targetDialog">
+    <form method="dialog" id="targetForm">
+      <h3>Выбери цель</h3>
+      <div id="targetList" class="stack"></div>
+      <button type="button" class="btn ghost" id="targetCancel">Отмена</button>
+    </form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

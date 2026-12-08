@@ -2,3 +2,8 @@
 secrets/
 работа/shots/
 *.log
+coup-bot/.venv/
+coup-bot/__pycache__/
+coup-bot/**/__pycache__/
+coup-bot/.pytest_cache/
+*.pyc
