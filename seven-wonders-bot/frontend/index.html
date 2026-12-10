@@ -17,9 +17,12 @@
         <span class="brand-mark">7 Wonders</span>
         <span class="brand-sub" id="phaseLabel">лобби</span>
       </div>
-      <div class="room-chip" id="roomChip" hidden>
-        <span id="roomCode"></span>
-        <button type="button" id="copyCode" title="Копировать код комнаты">⧉</button>
+      <div class="top-actions">
+        <button type="button" class="btn rules-btn" id="btnRules" title="Правила игры">Правила</button>
+        <div class="room-chip" id="roomChip" hidden>
+          <span id="roomCode"></span>
+          <button type="button" id="copyCode" title="Копировать код комнаты">⧉</button>
+        </div>
       </div>
     </header>
 
@@ -117,6 +120,21 @@
   </div>
 
   <div id="fxToast" class="fx-toast" hidden></div>
+
+  <div id="rulesModal" class="rules-modal" hidden aria-hidden="true">
+    <div class="rules-modal-backdrop" id="rulesBackdrop"></div>
+    <div class="rules-modal-panel" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+      <header class="rules-modal-head">
+        <h2 id="rulesModalTitle">Правила 7 Wonders</h2>
+        <button type="button" class="btn rules-close" id="btnRulesClose" aria-label="Закрыть">✕</button>
+      </header>
+      <div class="rules-modal-body" id="rulesModalBody">
+        <nav class="rules-toc" id="rulesToc" aria-label="Разделы"></nav>
+        <div class="rules-sections" id="rulesSections"></div>
+      </div>
+    </div>
+  </div>
+
   <script src="/app.js"></script>
 </body>
 </html>
