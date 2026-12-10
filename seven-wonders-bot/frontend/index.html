@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>7 Wonders</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">
+        <span class="brand-mark">7 Wonders</span>
+        <span class="brand-sub" id="phaseLabel">лобби</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn rules-btn" id="btnRules" title="Правила игры">Правила</button>
+        <div class="room-chip" id="roomChip" hidden>
+          <span id="roomCode"></span>
+          <button type="button" id="copyCode" title="Копировать код комнаты">⧉</button>
+        </div>
+      </div>
+    </header>
+
+    <aside id="coach" class="coach" hidden>
+      <div class="coach-title" id="coachTitle">Подсказка</div>
+      <p class="coach-body" id="coachBody"></p>
+    </aside>
+
+    <section id="screenHome" class="screen">
+      <p class="lead">Три возраста, одновременный драфт цивилизаций. Строй кварталы, чудеса и науку — побеждает больший итог.</p>
+      <div class="dev-box" id="devBox" hidden>
+        <label>Имя (dev)
+          <input id="devName" type="text" maxlength="24" placeholder="Игрок" />
+        </label>
+        <label>User ID (dev)
+          <input id="devUserId" type="number" placeholder="авто" />
+        </label>
+      </div>
+      <div class="stack">
+        <button type="button" class="btn primary" id="btnCreate">Создать комнату</button>
+        <div class="join-row">
+          <input id="joinCode" type="text" maxlength="8" placeholder="Код комнаты" autocomplete="off" />
+          <button type="button" class="btn" id="btnJoin">Войти</button>
+        </div>
+      </div>
+      <details class="rules-fold" open>
+        <summary>Как играть</summary>
+        <ul class="rules-list" id="homeRules"></ul>
+      </details>
+      <p class="hint" id="homeError"></p>
+    </section>
+
+    <section id="screenLobby" class="screen" hidden>
+      <h2 class="section-title">Комната</h2>
+      <ul class="player-list" id="lobbyPlayers"></ul>
+      <div class="stack">
+        <button type="button" class="btn" id="btnReady">Готов</button>
+        <button type="button" class="btn primary" id="btnStart" hidden>Начать игру</button>
+      </div>
+      <p class="hint">3–7 игроков. Хост жмёт «Начать». Каждому достанется чудо света.</p>
+      <details class="rules-fold compact">
+        <summary>Инструкции UI</summary>
+        <ul class="rules-list">
+          <li><strong>Код комнаты</strong> — скопируй из чипа сверху и отправь друзьям.</li>
+          <li><strong>Готов</strong> — отметь себя; хост стартует при 3+ игроках.</li>
+          <li><strong>Dev-режим</strong> — разные User ID в трёх вкладках = три игрока.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section id="screenGame" class="screen" hidden>
+      <div class="age-bar">
+        <span id="ageLabel">Возраст I</span>
+        <span id="roundLabel" class="round-pill">драфт 1/6</span>
+        <span id="chosenLabel" class="chosen-pill">0/0 выбрали</span>
+      </div>
+
+      <div class="table" id="tableBoard" aria-label="Столы игроков"></div>
+
+      <div class="you-panel">
+        <div class="you-meta">
+          <div>
+            <div class="you-wonder" id="youWonder">Чудо</div>
+            <div class="you-stats">
+              <span id="youCoins">💰 3</span>
+              <span id="youMilitary">⚔️ 0</span>
+              <span id="youStages">🏛️ 0/3</span>
+            </div>
+          </div>
+          <div class="pass-hint" id="passHint">передача ←</div>
+        </div>
+        <div class="built-strip" id="builtStrip"></div>
+      </div>
+
+      <div class="hand" id="hand">
+        <div class="hand-label">Твоя рука <span class="hand-tip">только ты</span></div>
+        <div class="cards" id="yourCards"></div>
+      </div>
+
+      <div class="panel" id="actionPanel"></div>
+      <details class="rules-fold compact" id="gameHelp">
+        <summary>Справка по ходу</summary>
+        <ul class="rules-list" id="gameRules"></ul>
+      </details>
+      <div class="log" id="gameLog"></div>
+    </section>
+
+    <section id="screenOver" class="screen victory" hidden>
+      <div class="victory-burst" aria-hidden="true"></div>
+      <h2 class="section-title victory-title" id="winnerTitle">Победа</h2>
+      <p class="hint" id="victoryHint">Партия окончена.</p>
+      <ul class="final-scores" id="finalScores"></ul>
+      <button type="button" class="btn primary" id="btnHome">В меню</button>
+    </section>
+  </div>
+
+  <div id="fxToast" class="fx-toast" hidden></div>
+
+  <div id="rulesModal" class="rules-modal" hidden aria-hidden="true">
+    <div class="rules-modal-backdrop" id="rulesBackdrop"></div>
+    <div class="rules-modal-panel" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+      <header class="rules-modal-head">
+        <h2 id="rulesModalTitle">Правила 7 Wonders</h2>
+        <button type="button" class="btn rules-close" id="btnRulesClose" aria-label="Закрыть">✕</button>
+      </header>
+      <div class="rules-modal-body" id="rulesModalBody">
+        <nav class="rules-toc" id="rulesToc" aria-label="Разделы"></nav>
+        <div class="rules-sections" id="rulesSections"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
